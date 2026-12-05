@@ -2,13 +2,14 @@
 
 An AI-powered code review agent built on the **Model Context Protocol (MCP)**. It fetches GitHub pull requests and uses Claude to review them for bugs, security issues, performance problems, and style.
 
-## Features
+#### Features
 
 - [x] MCP server in Python exposing tools to AI clients
 - [x] GitHub API integration: fetch PR info, changed files, and diffs
 - [x] LLM-powered review with structured JSON output (via OpenRouter)
-- [ ] Severity levels (critical / warning / info) and categories
-- [ ] Inline comments posted on the pull request
+- [x] Severity levels (critical / warning / info) and categories
+- [x] Review posted as a comment on the pull request
+- [ ] Inline comments on exact lines of code
 - [ ] Large-diff handling (chunking)
 - [ ] RAG: repo-aware reviews using embeddings and a vector database
 - [ ] Auto-review on every PR via webhook / GitHub Action
