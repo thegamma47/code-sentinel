@@ -6,7 +6,7 @@ An AI-powered code review agent built on the **Model Context Protocol (MCP)**. I
 
 - [x] MCP server in Python exposing tools to AI clients
 - [x] GitHub API integration: fetch PR info, changed files, and diffs
-- [ ] Claude-powered review with structured JSON output
+- [x] LLM-powered review with structured JSON output (via OpenRouter)
 - [ ] Severity levels (critical / warning / info) and categories
 - [ ] Inline comments posted on the pull request
 - [ ] Large-diff handling (chunking)
