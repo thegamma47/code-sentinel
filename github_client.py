@@ -70,3 +70,11 @@ def list_pr_files(owner: str, repo: str, pr_number: int) -> list[dict]:
         ]
         page += 1
     return files
+
+
+def post_pr_comment(owner: str, repo: str, pr_number: int, body: str) -> str:
+    """Posts a comment on a pull request. Returns the comment's URL."""
+    url = f"{BASE_URL}/repos/{owner}/{repo}/issues/{pr_number}/comments"
+    r = httpx.post(url, headers=_headers(), json={"body": body}, timeout=30)
+    r.raise_for_status()
+    return r.json()["html_url"]

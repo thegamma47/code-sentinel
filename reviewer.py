@@ -48,3 +48,21 @@ def review_diff(diff: str) -> dict:
     text = response.choices[0].message.content
     start, end = text.find("{"), text.rfind("}")
     return json.loads(text[start : end + 1])
+
+def format_review(review: dict) -> str:
+    """Turns the review JSON into a markdown comment for GitHub."""
+    icons = {"critical": "🔴", "warning": "🟡", "info": "🔵"}
+    lines = ["## 🤖 CodeSentinel Review", "", review["summary"], ""]
+
+    issues = review["issues"]
+    if not issues:
+        lines.append("✅ No issues found.")
+        return "\n".join(lines)
+
+    for issue in issues:
+        icon = icons.get(issue["severity"], "⚪")
+        lines.append(
+            f"- {icon} **{issue['severity']}** ({issue['category']}) "
+            f"in `{issue['file']}`: {issue['message']}"
+        )
+    return "\n".join(lines)
