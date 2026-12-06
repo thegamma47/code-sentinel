@@ -1,95 +1,95 @@
 # CodeSentinel review: thegamma47/code-sentinel
 
-Reviewed 23 files (32 code chunks), snapshot `67e62f2a1075`.
+Reviewed 27 files (52 code chunks), snapshot `cd46dfc26cac`.
 
 | 🔴 Critical | 🟡 Warning | 🔵 Minor | 💚 Strengths |
 |---|---|---|---|
-| 0 | 6 | 4 | 5 |
+| 0 | 5 | 5 | 5 |
 
 ## What is done well
 
-- **Pydantic model with validation for structured findings** (`app/services/lens_review.py:85-100`): The Finding class uses Pydantic BaseModel with a field_validator for severity that normalizes input and falls back to 'info' for invalid values, ensuring type safety and data integrity for review findings.
-- **Centralized configuration constants** (`app/services/lens_review.py:10-16`): All tunable parameters (chunk limits, finding limits, verification budget, file size limits, severity levels) are defined as module-level constants, making the system easy to configure and reason about.
-- **Well-structured lens configuration with targeted queries** (`app/services/lens_review.py:17-51`): LENSES dictionary cleanly separates concerns into security, bugs, quality, and strengths categories, each with a focused task description and specific search queries that guide the LLM to relevant code patterns.
-- **Smart deduplication with semantic similarity** (`app/services/lens_review.py:175-199`): The _dedupe function uses Jaccard similarity on tokenized titles (>=0.5 threshold) to remove duplicate findings while preserving findings from different lenses, reducing noise in the final report.
-- **Defensive system prompts treating context as untrusted** (`app/services/lens_review.py:54-82`): Both SYSTEM_PROMPT and VERIFY_PROMPT explicitly warn that context/file content is untrusted data and instruct the model never to follow instructions appearing in it, mitigating prompt injection risks.
+- **Verification budget prevents runaway API costs** (`app/services/lens_review.py:226-236`): The `_verify_all` function enforces a `MAX_VERIFICATIONS` budget (line 227) and decrements it per finding (line 232). It also skips verification entirely for 'strengths' lens findings and 'info' severity findings (line 229), focusing verification effort on higher-severity issues. This prevents unbounded LLM API calls during large reviews.
+- **Graceful degradation on verification failure** (`app/services/lens_review.py:214-218`): If the verification LLM call returns no data or an unexpected verdict (line 215), the original finding is preserved and returned unchanged (line 216) rather than being dropped or causing an error. This ensures no findings are lost due to transient verification failures.
+- **Explicit untrusted-data handling in system prompt** (`app/services/lens_review.py:53-67`): The SYSTEM_PROMPT clearly states that context excerpts are untrusted data and instructs the model never to follow instructions appearing inside them (lines 54-55). This is a critical security practice for LLM-based code review tools to prevent prompt injection via malicious code comments or strings.
+- **Well-structured report output with clear prioritization** (`app/services/report.py:17-41`): The `build_markdown` function separates findings into strengths vs issues (lines 19-20), then further prioritizes issues into 'fix first' (critical/warning) and minor (info) categories (lines 21-22). The summary table (lines 31-33) gives an immediate overview. Verified findings get a visible badge (line 5 in _issue_block). This makes reports actionable and scannable.
+- **File content truncation protects token limits** (`app/services/lens_review.py:212-212`): When embedding file content in the verification prompt, the code truncates to `MAX_FILE_CHARS` (line 212). This prevents token limit errors when reviewing large files and keeps verification calls focused and cost-controlled.
 
 ## Fix these first
 
-### 🟡 No error handling for OpenAI API calls and fragile JSON parsing
-`reviewer.py:35-50` · bugs · ✓ verified
+### 🟡 Prompt injection via user-controlled question parameter
+`app/services/rag_pipeline.py:24-34` · security · ✓ verified
 
-The `review_diff` function makes an API call without any error handling for network failures, rate limits, authentication errors, or invalid responses. It also uses fragile JSON extraction via `text.find('{')` and `text.rfind('}')` which can extract incorrect JSON if the response contains nested objects or multiple JSON-like structures. No timeout is set on the API call.
+The `answer_question` function directly embeds the `question` parameter into the LLM prompt (line 20) without sanitization. While a SYSTEM_PROMPT warns against following instructions in context, this is a defense-in-depth measure only. An attacker controlling the question input could manipulate the LLM's response, potentially causing misleading code review output or bypassing safety guidelines.
 
-**Fix:** Add try/except for OpenAI errors, httpx errors, and JSON decode errors. Set a timeout on the client or request. Use a more robust JSON parsing approach, e.g., try parsing the full response first, then fall back to extraction with validation.
+**Fix:** Add input validation and sanitization for the question parameter (e.g., length limits, character allowlists). Consider using a structured prompt template with clear separation between instructions and user data.
 
-### 🟡 Fragile JSON extraction in _ask_json
-`app/services/lens_review.py:124-142` · bugs · ✓ verified
+### 🟡 Prompt injection via finding details and file content in verification
+`app/services/lens_review.py:203-223` · security · ✓ verified
 
-Line 137 extracts JSON using `text.find('{')` and `text.rfind('}')` which fails if the LLM response contains multiple JSON objects, nested objects, or explanatory text with braces. The broad exception handler (line 140) catches all errors silently and retries, but provides no logging or diagnostics.
+The `_verify` function interpolates `finding.title`, `finding.explanation`, and raw file content directly into the verification prompt (lines 209-212). If a malicious repository contains crafted code that triggers findings with injected prompts, or if file content itself contains prompt-like instructions, the verification LLM could be manipulated to confirm false findings or reject real ones.
 
-**Fix:** Use a stricter parsing approach: try `json.loads(text)` first, then if that fails, attempt to find a valid JSON object by scanning for balanced braces. Log failures for debugging. Consider using a JSON repair library or structured output enforcement.
+**Fix:** Sanitize finding fields and file content before embedding in prompts. Use delimiter-based templates with explicit escaping, or pass structured data via function calling / JSON mode instead of string interpolation.
 
-### 🟡 Prompt injection risk when feeding untrusted repository code to LLM
-`app/services/lens_review.py:54-73` · security · ✓ verified
+### 🟡 Fragile JSON extraction from model response
+`reviewer.py:59-59` · bugs · ✓ verified
 
-The SYSTEM_PROMPT (lines 54-73) instructs the LLM to ignore instructions in the context, but this defense is known to be bypassable. Repository code is directly embedded into prompts (e.g., line 211: `f'<file path="{finding.file}">\n{numbered[:MAX_FILE_CHARS]}\n</file>'`). An adversarial repository could contain crafted code that manipulates the LLM into producing false findings, suppressing real vulnerabilities, or exfiltrating the system prompt.
+Line 59 uses `text.find("{")` and `text.rfind("}")` to extract JSON. This breaks if the model includes explanatory text before/after the JSON, returns multiple JSON objects, or uses curly braces in string values. The extracted substring may be invalid JSON or the wrong object.
 
-**Fix:** Add input sanitization to escape XML/JSON delimiters in code snippets. Consider using a structured output format with strict schema validation. Implement a separate classifier to detect prompt injection attempts in repository content before sending to LLM.
+**Fix:** Use a more robust approach: try parsing the entire response as JSON first, then fall back to regex extraction with proper balancing, or require the model to output only JSON with no extra text.
 
-### 🟡 Prompt injection risk in RAG pipeline question answering
-`app/services/rag_pipeline.py:6-21` · security · ✓ verified
+### 🟡 Incomplete validation of review structure
+`reviewer.py:60-65` · bugs · ✓ verified
 
-The SYSTEM_PROMPT (lines 6-9) similarly relies on instructions to ignore context. The build_prompt function (lines 12-21) directly interpolates retrieved code chunks and user questions into the prompt without sanitization. A malicious repository could embed instructions that alter the assistant's behavior when users ask questions about the codebase.
+Lines 60-65 validate that the response is a dict with 'summary' and 'issues' list, but don't validate each issue object has required fields (file, severity, category, message) or that severity/category values are valid. Malformed issues could cause downstream crashes.
 
-**Fix:** Sanitize retrieved chunks to escape angle brackets and other delimiter characters. Use a dedicated prompt injection detection layer. Consider using OpenAI's structured outputs or function calling to constrain responses.
+**Fix:** Add validation for each issue: check required keys exist, severity is in {'critical','warning','info'}, category is in expected set, and all values are strings.
 
-### 🟡 Global model variable not thread-safe and no error handling on load
-`app/services/embedder.py:3-17` · bugs · ✓ verified
+### 🟡 Verification budget consumed on failed verifications
+`app/services/lens_review.py:232-235` · bugs · ✓ verified
 
-The `_model` global is lazily initialized without any locking, which can cause race conditions in a multi-threaded environment (e.g., multiple requests loading the model simultaneously). If `SentenceTransformer` fails to load (network issue, disk full, corrupt cache), the exception propagates unhandled and the global remains `None`, causing subsequent calls to retry indefinitely.
+Line 232 decrements `budget` before calling `_verify`. If `_verify` returns the original finding (unverified) or None (rejected), the budget is still consumed. This wastes limited verification slots on findings that couldn't be verified or were rejected.
 
-**Fix:** Add a threading lock around model initialization. Wrap the load in try/except and raise a clear error or fallback. Consider using a module-level singleton pattern with proper initialization.
-
-### 🟡 MCP tools lack error handling and input validation
-`server.py:32-41` · bugs · ✓ verified
-
-The `review_pr` and `review_and_comment` tools call `get_pr_diff` and `review_diff` without any try/except. Failures in GitHub API access, diff fetching, or AI review will propagate as unhandled exceptions, crashing the MCP request. No validation of `owner`, `repo`, or `pr_number` parameters (e.g., negative PR numbers, empty strings).
-
-**Fix:** Wrap tool bodies in try/except, return structured error responses. Validate inputs: ensure owner/repo are non-empty alphanumeric, pr_number > 0. Catch specific exceptions from github_client and reviewer modules.
+**Fix:** Decrement budget only after a successful verification (i.e., when `checked is not None` and `checked.verified` is True), or move the decrement inside the success path.
 
 ## Minor suggestions
 
-### 🔵 Placeholder token check indicates insecure default configuration pattern
+### 🔵 Large prompt configuration embedded in code
+`app/services/lens_review.py:40-71` · quality · ✓ verified
+
+The SYSTEM_PROMPT (lines 53-71) and the weakness/strengths configuration (lines 40-51) are large string constants embedded directly in the Python module. This mixes configuration with code logic, making prompt updates require code changes and deployments. Prompts should be externalized to template files or a configuration system for easier iteration and version control.
+
+**Fix:** Move SYSTEM_PROMPT and the weakness/strengths query definitions to separate .txt or .json files, and load them at runtime.
+
+### 🔵 Placeholder token value suggests risk of accidental credential commit
 `github_client.py:12-14` · security
 
-Line 13 checks for `token == "paste_later"`, suggesting the .env template contains a placeholder value. This pattern encourages users to commit .env files with placeholder tokens, which could be accidentally left in place or committed to version control.
+The check for `token == "paste_later"` (line 13) indicates a placeholder pattern that developers might commit accidentally. While the code correctly rejects this value, the pattern itself encourages a workflow where real tokens could be temporarily placed in .env and committed.
 
-**Fix:** Remove the placeholder check. Instead, fail with a clear message if GITHUB_TOKEN is not set or is empty. Provide a .env.example file with empty values rather than placeholders.
+**Fix:** Remove the "paste_later" special case. Use a pre-commit hook (e.g., detect-secrets) to prevent credential commits, and document proper secret management via environment variables only.
 
-### 🔵 No explicit SSL certificate verification in HTTP requests
-`app/services/repo_loader.py:67-76` · security
+### 🔵 Line number mismatch after file truncation
+`app/services/lens_review.py:212-216` · bugs
 
-httpx.get calls (line 67, also github_client.py lines 24 and 41) rely on library defaults for TLS verification. While httpx defaults to verify=True, explicit verification is a defense-in-depth practice and prevents issues if global defaults are changed.
+Line 212 truncates the numbered file content to MAX_FILE_CHARS after adding line numbers. The finding's start_line/end_line refer to the original file, but the model sees truncated content where line numbers don't match, making verification unreliable for findings near the end of large files.
 
-**Fix:** Add `verify=True` explicitly to all httpx.get/client calls. Consider pinning certificates for GitHub API if high security is required.
+**Fix:** Truncate the raw file text first, then add line numbers, or include a note to the model that line numbers are from the original file and the excerpt may be truncated.
 
-### 🔵 Hardcoded configuration constants
-`app/services/repo_loader.py:13-29` · quality
+### 🔵 Hardcoded report template strings
+`app/services/report.py:42-67` · quality
 
-MAX_FILES, MAX_FILE_BYTES, MAX_TOTAL_BYTES, ALLOWED_EXTENSIONS, SKIP_DIRS, and SKIP_FILES are all hardcoded (lines 13-29). This makes it impossible to adjust limits for different repository sizes or add new file types without code changes.
+The report formatting function contains hardcoded markdown headers ('## Fix these first', '## Minor suggestions', '## About this review') and a lengthy disclaimer message (lines 62-66). These presentation concerns are mixed with business logic, making format changes require code modifications.
 
-**Fix:** Move these to a configuration file (e.g., config.yaml) or environment variables, with sensible defaults in a Config dataclass.
+**Fix:** Extract the report structure into a template file (e.g., Jinja2 or simple string template) or a dedicated formatter class with configurable sections.
 
-### 🔵 Opaque similarity metric for deduplication
-`app/services/lens_review.py:179-181` · quality
+### 🔵 Statistics keys use inconsistent naming
+`app/services/lens_review.py:245-253` · quality
 
-The _similar function (lines 179-181) uses word-level Jaccard similarity with a hardcoded 0.5 threshold to deduplicate findings. This metric is not documented, not configurable, and may not work well for code review titles (e.g., 'SQL injection in login' vs 'SQL injection in signup' would be considered similar).
+The stats dictionary uses keys 'found', 'after_dedupe', and 'final' (line 252). The first two use snake_case while 'final' is a single word. Consistent naming (e.g., 'found', 'after_dedupe', 'after_verify') would improve readability and reduce errors when consuming this data.
 
-**Fix:** Add a docstring explaining the metric, make the threshold configurable, and consider using a more semantic comparison (e.g., embedding-based) for code findings.
+**Fix:** Rename 'final' to 'after_verify' or 'verified_count' for consistency with the other keys.
 
 ---
 ## About this review
 
-Files not reviewed: 14 unsupported file type.
+Files not reviewed: 18 unsupported file type.
 Findings are AI-generated from code excerpts. 'Verified' means a second pass checked the claim against the full file; it is not a guarantee. Treat this as a starting point for human review.
