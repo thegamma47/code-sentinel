@@ -28,7 +28,7 @@ repo / PR → chunk code → embed → vector search → inject relevant code in
 - [x] Local embeddings (sentence-transformers)
 - [x] In-memory vector similarity search
 - [x] Context injection with "answer only from context" grounding
-- [ ] Chroma vector database (persistent, fast search)
+- [x] Chroma vector database (persistent, fast search)
 - [ ] Hybrid search (vector + keyword) and reranking
 - [ ] Repo loader with file filters and size limits
 - [ ] Review "lenses" (security, bugs, performance, architecture) and final report
