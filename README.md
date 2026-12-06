@@ -1,41 +1,46 @@
 # CodeSentinel
 
-An AI-powered code review agent built on the **Model Context Protocol (MCP)**. It fetches GitHub pull requests and uses Claude to review them for bugs, security issues, performance problems, and style.
-
-#### Features
-
-- [x] MCP server in Python exposing tools to AI clients
-- [x] GitHub API integration: fetch PR info, changed files, and diffs
-- [x] LLM-powered review with structured JSON output (via OpenRouter)
-- [x] Severity levels (critical / warning / info) and categories
-- [x] Review posted as a comment on the pull request
-- [ ] Inline comments on exact lines of code
-- [ ] Large-diff handling (chunking)
-- [ ] RAG: repo-aware reviews using embeddings and a vector database
-- [ ] Auto-review on every PR via webhook / GitHub Action
-- [ ] React dashboard for review history
-- [ ] Deployed live
-
-## Tech Stack
-
-Python, MCP SDK, GitHub REST API, Anthropic API (Claude), httpx
+An AI code review agent that reads a GitHub repository or pull request and reports bugs, security issues, and improvements like a senior developer would. It uses **RAG (Retrieval-Augmented Generation)** so it can review codebases far larger than an LLM's context window.
 
 ## How it works
 
 ```
-GitHub PR  ->  MCP server (tools)  ->  Claude review  ->  structured feedback
+repo / PR → chunk code → embed → vector search → inject relevant code into prompt → LLM review → report
 ```
 
-## Setup
+1. **Chunk**: split each file into overlapping, line-based pieces that remember their file and line numbers
+2. **Embed**: turn each chunk into a vector with a local sentence-transformers model
+3. **Retrieve**: for each review question, find the most relevant chunks by cosine similarity
+4. **Inject**: put those chunks into the prompt, so the LLM reviews real code and cites file and lines
+5. **Report**: structured findings with severity, category, and a suggested fix
 
-```bash
-git clone https://github.com/thegamma47/code-sentinel.git
-cd code-sentinel
-python3.13 -m venv .venv
-source .venv/bin/activate
-pip install "mcp[cli]" anthropic httpx python-dotenv uv
-```
+## Features
 
-Create a `.env` file:
+**PR review mode**
+- [x] MCP server in Python exposing tools to AI clients
+- [x] GitHub API integration: PR info, changed files, diffs
+- [x] LLM review with structured JSON output (via OpenRouter)
+- [x] Severity levels (critical / warning / info) and categories
+- [x] Review posted as a comment on the pull request
 
-```
+**Repo review mode (RAG)**
+- [x] Line-based code chunker with overlap
+- [x] Local embeddings (sentence-transformers)
+- [x] In-memory vector similarity search
+- [x] Context injection with "answer only from context" grounding
+- [ ] Chroma vector database (persistent, fast search)
+- [ ] Hybrid search (vector + keyword) and reranking
+- [ ] Repo loader with file filters and size limits
+- [ ] Review "lenses" (security, bugs, performance, architecture) and final report
+- [ ] Retrieval evaluation (recall@k)
+
+**Product**
+- [ ] FastAPI backend with job queue, validation, and rate limiting
+- [ ] React frontend: paste a repo URL, get a report
+- [ ] Auto-review on every PR via webhook
+- [ ] Tests, Docker, and live deployment
+
+## Design goals
+
+- **Reliable:** timeouts, retries with backoff, validated LLM output, graceful fallbacks
+- **Secure:** strict input validation, public repos only, never clones or runs user code, repo content treated as
