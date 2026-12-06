@@ -15,12 +15,19 @@ def index_repo(url: str) -> tuple[ChromaIndex, dict]:
     repo = load_repo(url)
     index = ChromaIndex(collection_name=collection_name(repo.owner, repo.repo, repo.tree_sha))
 
+    base = {
+        "repo": f"{repo.owner}/{repo.repo}",
+        "tree_sha": repo.tree_sha[:12],
+        "files": len(repo.files),
+        "skipped": repo.skipped,
+    }
+
     if index.count() > 0:
-        return index, {"cached": True, "files": len(repo.files), "chunks": index.count()}
+        return index, {**base, "cached": True, "chunks": index.count()}
 
     chunks = []
     for f in repo.files:
         chunks += chunk_file(f.path, f.content)
 
     index.add(chunks, embed_texts([c.text for c in chunks]))
-    return index, {"cached": False, "files": len(repo.files), "chunks": len(chunks)}
+    return index, {**base, "cached": False, "chunks": len(chunks)}
