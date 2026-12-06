@@ -30,7 +30,7 @@ repo / PR → chunk code → embed → vector search → inject relevant code in
 - [x] Context injection with "answer only from context" grounding
 - [x] Chroma vector database (persistent, fast search)
 - [ ] Hybrid search (vector + keyword) and reranking
-- [ ] Repo loader with file filters and size limits
+- [x] Repo loader with file filters and size limits
 - [ ] Review "lenses" (security, bugs, performance, architecture) and final report
 - [ ] Retrieval evaluation (recall@k)
 

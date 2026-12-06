@@ -58,4 +58,11 @@ class ChromaIndex:
 
     def count(self) -> int:
         return self._collection.count()
-    
+
+    def file_text(self, file_path: str) -> str:
+        result = self._collection.get(where={"file_path": file_path})
+        lines = {}
+        for text, meta in zip(result["documents"], result["metadatas"]):
+            for offset, line in enumerate(text.split("\n")):
+                lines[meta["start_line"] + offset] = line
+        return "\n".join(lines[n] for n in sorted(lines))
