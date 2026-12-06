@@ -2,6 +2,10 @@
 
 An AI code review agent that reads a GitHub repository or pull request and reports bugs, security issues, and improvements like a senior developer would. It uses **RAG (Retrieval-Augmented Generation)** so it can review codebases far larger than an LLM's context window.
 
+## Example output
+
+CodeSentinel reviewed its own repository: [before fixes](docs/sample-report-before.md) · [after fixes](docs/sample-report.md)
+
 ## How it works
 
 ```
@@ -31,7 +35,7 @@ repo / PR → chunk code → embed → vector search → inject relevant code in
 - [x] Chroma vector database (persistent, fast search)
 - [ ] Hybrid search (vector + keyword) and reranking
 - [x] Repo loader with file filters and size limits
-- [ ] Review "lenses" (security, bugs, performance, architecture) and final report
+- [x] Review "lenses" (security, bugs, performance, architecture) and final report
 - [ ] Retrieval evaluation (recall@k)
 
 **Product**
