@@ -6,6 +6,10 @@ from pydantic import BaseModel, ValidationError, field_validator
 from app.services.embedder import embed_texts
 from reviewer import MODEL, client
 
+import logging
+
+log = logging.getLogger(__name__)
+
 MAX_CHUNKS_PER_LENS = 10
 MAX_FINDINGS_PER_LENS = 5
 MAX_VERIFICATIONS = 12
@@ -124,7 +128,8 @@ def _build_context(chunks):
     return "\n\n".join(f"[{c.file_path}]\n{_numbered(c)}" for c in chunks)
 
 def _ask_json(system, user):
-    for _attempt in range(2):
+    for attempt in range(2):
+        text = ""
         try:
             resp = client.chat.completions.create(
                 model=MODEL,
@@ -139,8 +144,12 @@ def _ask_json(system, user):
             data = json.loads(text[text.find("{"): text.rfind("}") + 1])
             if isinstance(data, dict):
                 return data
-        except (ValueError, TypeError, IndexError, OpenAIError):
-            continue
+            log.warning("Reply was JSON but not an object (attempt %d)", attempt + 1)
+        except (ValueError, TypeError, IndexError, OpenAIError) as e:
+            log.warning(
+                "LLM call failed (attempt %d): %s | reply starts: %r",
+                attempt + 1, e, text[:200],
+            )
     return None
 
 
