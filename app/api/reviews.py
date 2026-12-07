@@ -1,9 +1,10 @@
-from fastapi import APIRouter, BackgroundTasks, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
 
 from app.core.jobs import store
 from app.services.repo_loader import RepoError, parse_repo_url
 from app.workers.review_worker import run_review
+from app.core.rate_limit import daily_budget, limit_per_client
 
 router = APIRouter(prefix="/reviews", tags=["reviews"])
 
@@ -21,11 +22,17 @@ class ReviewRequest(BaseModel):
         return v.strip()
 
 
-@router.post("", status_code=202)
+@router.post("", status_code=202, dependencies=[Depends(limit_per_client)])
 def create_review(body: ReviewRequest, background: BackgroundTasks):
+    if daily_budget.exhausted():
+        raise HTTPException(
+            status_code=503,
+            detail="Daily review limit reached. Please try again tomorrow.",
+        )
     owner, repo = parse_repo_url(body.url)
     job, is_new = store.create(body.url, f"{owner}/{repo}".lower())
     if is_new:
+        daily_budget.take()
         background.add_task(run_review, job.id, body.url)
     return {"id": job.id, "status": job.status}
 
