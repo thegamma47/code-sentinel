@@ -24,7 +24,7 @@ class ReviewRequest(BaseModel):
 
 @router.post("", status_code=202, dependencies=[Depends(limit_per_client)])
 def create_review(body: ReviewRequest, background: BackgroundTasks):
-    if daily_budget.exhausted():
+    if not daily_budget.try_take():
         raise HTTPException(
             status_code=503,
             detail="Daily review limit reached. Please try again tomorrow.",
@@ -32,10 +32,10 @@ def create_review(body: ReviewRequest, background: BackgroundTasks):
     owner, repo = parse_repo_url(body.url)
     job, is_new = store.create(body.url, f"{owner}/{repo}".lower())
     if is_new:
-        daily_budget.take()
         background.add_task(run_review, job.id, body.url)
+    else:
+        daily_budget.refund()
     return {"id": job.id, "status": job.status}
-
 
 @router.get("/{job_id}")
 def get_review(job_id: str):
