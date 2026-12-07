@@ -67,6 +67,11 @@ class DailyBudget:
             self._roll()
             self._used += 1
 
+    def refund(self) -> None:
+        with self._lock:
+            self._roll()
+            self._used = max(0, self._used - 1)
+
 
 limiter = SlidingWindowLimiter(REVIEWS_PER_HOUR, WINDOW_SECONDS)
 daily_budget = DailyBudget(DAILY_REVIEW_BUDGET)

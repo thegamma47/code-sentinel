@@ -146,3 +146,19 @@ def load_repo(url: str) -> LoadedRepo:
         loaded.files.append(RepoFile(path=item["path"], content=text))
 
     return loaded
+
+
+def get_snapshot(url: str) -> tuple[str, str, str]:
+    """Cheap check of which repo and which version this is: no file downloads."""
+    owner, repo = parse_repo_url(url)
+    info = _get(f"/repos/{owner}/{repo}").json()
+    if info.get("private"):
+        raise RepoError("Only public repositories are supported.")
+    branch = info.get("default_branch")
+    if not branch:
+        raise RepoError("Could not read this repository.")
+    tree = _get(f"/repos/{owner}/{repo}/git/trees/{branch}").json()
+    sha = tree.get("sha")
+    if not sha:
+        raise RepoError("Could not read this repository.")
+    return owner, repo, sha
