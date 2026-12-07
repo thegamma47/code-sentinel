@@ -14,6 +14,7 @@ class Job:
     status: str = "queued"  # queued -> running -> done / failed
     report: str | None = None
     error: str | None = None
+    cached: bool = False
     created_at: float = field(default_factory=time.time)
 
 

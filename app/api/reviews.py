@@ -47,4 +47,5 @@ def get_review(job_id: str):
         "status": job.status,
         "report": job.report,
         "error": job.error,
+        "cached": job.cached,
     }
