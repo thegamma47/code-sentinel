@@ -57,15 +57,13 @@ class DailyBudget:
         if today != self._day:
             self._day, self._used = today, 0
 
-    def exhausted(self) -> bool:
+    def try_take(self) -> bool:
         with self._lock:
             self._roll()
-            return self._used >= self._limit
-
-    def take(self) -> None:
-        with self._lock:
-            self._roll()
+            if self._used >= self._limit:
+                return False
             self._used += 1
+            return True
 
     def refund(self) -> None:
         with self._lock:

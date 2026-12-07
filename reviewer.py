@@ -67,7 +67,7 @@ def review_diff(diff: str) -> dict:
         except OpenAIError as e:
             log.warning("OpenRouter call failed: %s", e)
             problem = "the AI service could not be reached"
-        except (ValueError, TypeError, IndexError) as e:
+        except (ValueError, TypeError, IndexError, AttributeError) as e:
             log.warning("Could not read the model's reply: %s", e)
             problem = "the model did not return valid JSON"
 
