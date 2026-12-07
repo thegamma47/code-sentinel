@@ -6,6 +6,8 @@ An AI code review agent that reads a GitHub repository or pull request and repor
 
 CodeSentinel reviewed its own repository: [before fixes](docs/sample-report-before.md) · [after fixes](docs/sample-report.md)
 
+![CodeSentinel screenshot](docs/screenshot.png)
+
 ## How it works
 
 ```
