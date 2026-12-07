@@ -102,6 +102,13 @@ class Finding(BaseModel):
         v = str(v).lower()
         return v if v in SEVERITIES else "info"
 
+    @field_validator("fix", "start_line", "end_line", mode="before")
+    @classmethod
+    def none_to_default(cls, v, info):
+        if v is None:
+            return "" if info.field_name == "fix" else 0
+        return v
+    
 
 def _is_reviewable(path):
     return not (path.startswith("tests/") or path.endswith(".md"))
@@ -158,9 +165,11 @@ def _validate(raw_findings, lens, allowed_files):
     for raw in raw_findings:
         try:
             finding = Finding(**raw)
-        except (ValidationError, TypeError):
+        except (ValidationError, TypeError) as e:
+            log.warning("[%s] dropped a malformed finding: %s", lens, e)
             continue
         if finding.file not in allowed_files:
+            log.warning("[%s] dropped a finding about an unseen file: %r", lens, finding.file)
             continue
         finding.lens = lens
         valid.append(finding)
@@ -254,7 +263,10 @@ def review_repo(index):
             errors.append(error)
 
     found = len(findings)
-    findings = _dedupe(findings)
+    try:
+        findings = _dedupe(findings)
+    except Exception:
+        log.exception("Deduplication failed; keeping all findings")
     after_dedupe = len(findings)
     findings = _sort(_verify_all(findings, index))
 
