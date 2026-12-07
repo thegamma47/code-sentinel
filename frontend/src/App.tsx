@@ -1,4 +1,6 @@
-import { useEffect, useState, type FormEvent } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { useEffect, useState, type SyntheticEvent } from "react";
 import { getReview, startReview, type Review } from "./api";
 import "./App.css";
 
@@ -27,7 +29,7 @@ export default function App() {
     return () => clearInterval(timer);
   }, [jobId, inProgress]);
 
-  async function handleSubmit(e: FormEvent) {
+ async function handleSubmit(e: SyntheticEvent) {
     e.preventDefault();
     setError(null);
     setReview(null);
@@ -80,10 +82,10 @@ export default function App() {
       )}
 
       {status === "done" && review?.report && (
-        <section className="report">
+        <article className="report">
           {review.cached && <p className="note">Loaded from cache</p>}
-          <pre>{review.report}</pre>
-        </section>
+          <ReactMarkdown remarkPlugins={[remarkGfm]}>{review.report}</ReactMarkdown>
+        </article>
       )}
     </main>
   );
