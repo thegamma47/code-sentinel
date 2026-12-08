@@ -1,5 +1,8 @@
 # CodeSentinel
 
+**Live demo:** https://code-sentinel-steel.vercel.app
+> Runs on free hosting: the first request can take about a minute to wake up, and a review can take several minutes. Daily review count is limited to protect the API budget.
+
 An AI code review agent that reads a GitHub repository or pull request and reports bugs, security issues, and improvements like a senior developer would. It uses **RAG (Retrieval-Augmented Generation)** so it can review codebases far larger than an LLM's context window.
 
 ## Example output
@@ -40,11 +43,14 @@ repo / PR → chunk code → embed → vector search → inject relevant code in
 - [x] Review "lenses" (security, bugs, performance, architecture) and final report
 - [ ] Retrieval evaluation (recall@k)
 
+
 **Product**
-- [ ] FastAPI backend with job queue, validation, and rate limiting
-- [ ] React frontend: paste a repo URL, get a report
+- [x] FastAPI backend with job queue, validation, and rate limiting
+- [x] React frontend: paste a repo URL, get a report
+- [x] Docker container, deployed live (Render + Vercel)
 - [ ] Auto-review on every PR via webhook
-- [ ] Tests, Docker, and live deployment
+- [ ] Automated tests
+
 
 ## Design goals
 
