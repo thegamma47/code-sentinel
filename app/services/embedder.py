@@ -1,17 +1,17 @@
-from sentence_transformers import SentenceTransformer
+from chromadb.utils.embedding_functions import ONNXMiniLM_L6_V2
 
-_model = None
+_ef = None
 
 
-def _get_model() -> SentenceTransformer:
-    global _model
-    if _model is None:
-        _model = SentenceTransformer("all-MiniLM-L6-v2")
-    return _model
+def _get_ef() -> ONNXMiniLM_L6_V2:
+    global _ef
+    if _ef is None:
+        _ef = ONNXMiniLM_L6_V2()
+    return _ef
 
 
 def embed_texts(texts: list[str]) -> list[list[float]]:
     if not texts:
         return []
-    vectors = _get_model().encode(texts, normalize_embeddings=True)
-    return vectors.tolist()
+    vectors = _get_ef()(texts)
+    return [[float(x) for x in v] for v in vectors]
