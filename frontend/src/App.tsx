@@ -11,11 +11,20 @@ const EXAMPLES = [
   { label: "CodeSentinel (slower)", url: "https://github.com/thegamma47/code-sentinel" },
 ];
 
+function sectionClass(children: React.ReactNode): string {
+  const text = (Array.isArray(children) ? children.join("") : String(children)).toLowerCase();
+  if (text.includes("fix")) return "sec sec-bad";
+  if (text.includes("minor")) return "sec sec-minor";
+  if (text.includes("well") || text.includes("strength")) return "sec sec-good";
+  return "sec";
+}
+
 export default function App() {
   const [url, setUrl] = useState("");
   const [review, setReview] = useState<Review | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const jobId = review?.id;
   const status = review?.status;
@@ -46,6 +55,22 @@ export default function App() {
     } finally {
       setSubmitting(false);
     }
+  }
+ async function copyReport() {
+    if (!review?.report) return;
+    await navigator.clipboard.writeText(review.report);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
+
+  function downloadReport() {
+    if (!review?.report) return;
+    const blob = new Blob([review.report], { type: "text/markdown" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "codesentinel-report.md";
+    link.click();
+    URL.revokeObjectURL(link.href);
   }
 
   return (
@@ -107,7 +132,22 @@ export default function App() {
       {status === "done" && review?.report && (
         <article className="report">
           {review.cached && <p className="note">Loaded from cache</p>}
-          <ReactMarkdown remarkPlugins={[remarkGfm]}>{review.report}</ReactMarkdown>
+          <div className="actions">
+            <button type="button" className="chip" onClick={copyReport}>
+              {copied ? "Copied ✓" : "Copy report"}
+            </button>
+            <button type="button" className="chip" onClick={downloadReport}>
+              Download .md
+            </button>
+          </div>
+           <ReactMarkdown
+            remarkPlugins={[remarkGfm]}
+            components={{
+              h2: ({ children }) => <h2 className={sectionClass(children)}>{children}</h2>,
+            }}
+          >
+            {review.report}
+          </ReactMarkdown>
         </article>
       )}
     </main>
