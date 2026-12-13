@@ -6,6 +6,11 @@ import "./App.css";
 
 const POLL_MS = 3000;
 
+const EXAMPLES = [
+  { label: "is-plain-obj (tiny, fast)", url: "https://github.com/sindresorhus/is-plain-obj" },
+  { label: "CodeSentinel (slower)", url: "https://github.com/thegamma47/code-sentinel" },
+];
+
 export default function App() {
   const [url, setUrl] = useState("");
   const [review, setReview] = useState<Review | null>(null);
@@ -63,6 +68,21 @@ export default function App() {
         </button>
       </form>
 
+      <div className="examples">
+        <span>Try an example:</span>
+        {EXAMPLES.map((ex) => (
+          <button
+            key={ex.url}
+            type="button"
+            className="chip"
+            onClick={() => setUrl(ex.url)}
+            disabled={submitting || inProgress}
+          >
+            {ex.label}
+          </button>
+        ))}
+      </div>
+
       {error && (
         <p className="error" role="alert">
           {error}
@@ -71,7 +91,10 @@ export default function App() {
 
       {inProgress && (
         <p className="status">
-          Reviewing… status: <strong>{status}</strong>. This can take a few minutes.
+          Reviewing… status: <strong>{status}</strong>. Small repos take a few
+          minutes, larger ones can take 10+ minutes on the free server. The
+          first request may need up to a minute to wake the server. You can
+          keep this tab open.
         </p>
       )}
 
