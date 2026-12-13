@@ -85,3 +85,28 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+.report h2.sec {
+  padding-left: 10px;
+  border-left: 4px solid #8886;
+  margin-top: 32px;
+}
+.report h2.sec-bad { border-left-color: #dc2626; }
+.report h2.sec-minor { border-left-color: #2563eb; }
+.report h2.sec-good { border-left-color: #16a34a; }
+
+.report table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: center;
+  margin: 16px 0;
+}
+.report th,
+.report td {
+  padding: 10px 8px;
+  border: 1px solid #8884;
+}
+.actions {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0 16px;
+}
