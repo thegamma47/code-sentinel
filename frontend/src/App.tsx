@@ -1,8 +1,9 @@
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { useEffect, useState, type SyntheticEvent } from "react";
+import { useEffect, useState, type ReactNode, type SyntheticEvent } from "react";
 import { getReview, startReview, type Review } from "./api";
 import "./App.css";
+import sampleReport from "./sample-report.md?raw";
 
 const POLL_MS = 3000;
 
@@ -11,7 +12,7 @@ const EXAMPLES = [
   { label: "CodeSentinel (slower)", url: "https://github.com/thegamma47/code-sentinel" },
 ];
 
-function sectionClass(children: React.ReactNode): string {
+function sectionClass(children: ReactNode): string {
   const text = (Array.isArray(children) ? children.join("") : String(children)).toLowerCase();
   if (text.includes("fix")) return "sec sec-bad";
   if (text.includes("minor")) return "sec sec-minor";
@@ -25,10 +26,16 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [showSample, setShowSample] = useState(false);
 
   const jobId = review?.id;
   const status = review?.status;
   const inProgress = status === "queued" || status === "running";
+  const reportText = showSample
+    ? sampleReport
+    : status === "done"
+      ? (review?.report ?? null)
+      : null;
 
   useEffect(() => {
     if (!jobId || !inProgress) return;
@@ -43,9 +50,10 @@ export default function App() {
     return () => clearInterval(timer);
   }, [jobId, inProgress]);
 
- async function handleSubmit(e: SyntheticEvent) {
+  async function handleSubmit(e: SyntheticEvent) {
     e.preventDefault();
     setError(null);
+    setShowSample(false);
     setReview(null);
     setSubmitting(true);
     try {
@@ -56,16 +64,17 @@ export default function App() {
       setSubmitting(false);
     }
   }
- async function copyReport() {
-    if (!review?.report) return;
-    await navigator.clipboard.writeText(review.report);
+
+  async function copyReport() {
+    if (!reportText) return;
+    await navigator.clipboard.writeText(reportText);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   }
 
   function downloadReport() {
-    if (!review?.report) return;
-    const blob = new Blob([review.report], { type: "text/markdown" });
+    if (!reportText) return;
+    const blob = new Blob([reportText], { type: "text/markdown" });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
     link.download = "codesentinel-report.md";
@@ -106,6 +115,9 @@ export default function App() {
             {ex.label}
           </button>
         ))}
+        <button type="button" className="chip" onClick={() => setShowSample(true)}>
+          View sample report
+        </button>
       </div>
 
       {error && (
@@ -129,9 +141,18 @@ export default function App() {
         </p>
       )}
 
-      {status === "done" && review?.report && (
+      {reportText && (
         <article className="report">
-          {review.cached && <p className="note">Loaded from cache</p>}
+          {showSample ? (
+            <p className="note">
+              Sample report (not a live review).{" "}
+              <button type="button" className="chip" onClick={() => setShowSample(false)}>
+                Close sample
+              </button>
+            </p>
+          ) : (
+            review?.cached && <p className="note">Loaded from cache</p>
+          )}
           <div className="actions">
             <button type="button" className="chip" onClick={copyReport}>
               {copied ? "Copied ✓" : "Copy report"}
@@ -140,13 +161,13 @@ export default function App() {
               Download .md
             </button>
           </div>
-           <ReactMarkdown
+          <ReactMarkdown
             remarkPlugins={[remarkGfm]}
             components={{
               h2: ({ children }) => <h2 className={sectionClass(children)}>{children}</h2>,
             }}
           >
-            {review.report}
+            {reportText}
           </ReactMarkdown>
         </article>
       )}
