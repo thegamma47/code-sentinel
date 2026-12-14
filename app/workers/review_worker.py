@@ -18,6 +18,7 @@ def run_review(job_id: str, url: str) -> None:
     with _slots:
         store.update(job_id, status="running")
         try:
+            store.update(job_id, stage="Fetching repository")
             owner, repo, sha = get_snapshot(url)
 
             cached = report_cache.get(owner, repo, sha)
@@ -26,9 +27,15 @@ def run_review(job_id: str, url: str) -> None:
                 store.update(job_id, status="done", report=cached, cached=True)
                 return
 
+            store.update(job_id, stage="Indexing code")
             index, stats = index_repo(url)
+
+            store.update(job_id, stage="Reviewing code")
             review = review_repo(index)
+
+            store.update(job_id, stage="Writing report")
             report = build_markdown(stats, review)
+
             if not review["errors"]:
                 report_cache.put(owner, repo, sha, report)
             store.update(job_id, status="done", report=report)
