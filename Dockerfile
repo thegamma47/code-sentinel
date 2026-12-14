@@ -16,4 +16,4 @@ COPY --chown=user github_client.py reviewer.py ./
 RUN mkdir -p data
 
 # Render tells us which port to use via $PORT (falls back to 10000)
-CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-10000}"]
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-10000} --proxy-headers --forwarded-allow-ips='*'"]
