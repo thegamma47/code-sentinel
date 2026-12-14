@@ -15,6 +15,8 @@ class Job:
     report: str | None = None
     error: str | None = None
     cached: bool = False
+    cached: bool = False
+    stage: str = "Waiting in queue"
     created_at: float = field(default_factory=time.time)
 
 

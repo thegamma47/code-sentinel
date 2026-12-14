@@ -11,6 +11,7 @@ const EXAMPLES = [
   { label: "is-plain-obj (tiny, fast)", url: "https://github.com/sindresorhus/is-plain-obj" },
   { label: "CodeSentinel (slower)", url: "https://github.com/thegamma47/code-sentinel" },
 ];
+const STAGES = ["Fetching repository", "Indexing code", "Reviewing code", "Writing report"];
 
 function sectionClass(children: ReactNode): string {
   const text = (Array.isArray(children) ? children.join("") : String(children)).toLowerCase();
@@ -30,6 +31,7 @@ export default function App() {
 
   const jobId = review?.id;
   const status = review?.status;
+  const stageIndex = review?.stage ? STAGES.indexOf(review.stage) : -1;
   const inProgress = status === "queued" || status === "running";
   const reportText = showSample
     ? sampleReport
@@ -126,12 +128,17 @@ export default function App() {
         </p>
       )}
 
-      {inProgress && (
+     {inProgress && (
         <p className="status">
-          Reviewing… status: <strong>{status}</strong>. Small repos take a few
-          minutes, larger ones can take 10+ minutes on the free server. The
-          first request may need up to a minute to wake the server. You can
-          keep this tab open.
+          <strong>
+            {stageIndex >= 0
+              ? `Step ${stageIndex + 1} of ${STAGES.length}: ${review?.stage}…`
+              : "Waiting for the server…"}
+          </strong>
+          <br />
+          Small repos take a few minutes, larger ones can take 10+ minutes on the
+          free server. The first request may need up to a minute to wake the
+          server. You can keep this tab open.
         </p>
       )}
 

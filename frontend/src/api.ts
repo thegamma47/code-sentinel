@@ -5,6 +5,7 @@ export type ReviewStatus = "queued" | "running" | "done" | "failed";
 export interface Review {
   id: string;
   status: ReviewStatus;
+  stage?: string;
   report: string | null;
   error: string | null;
   cached?: boolean;
