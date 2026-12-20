@@ -22,7 +22,7 @@ export default function App() {
   const [showSample, setShowSample] = useState(false);
   const [view, setView] = useState<"home" | "review">("home");
   const [toast, setToast] = useState<{ text: string; ok: boolean } | null>(null);
-  const heroInput = useRef<HTMLInputElement>(null);
+  const reviewInput = useRef<HTMLInputElement>(null);
 
   const jobId = review?.id;
   const status = review?.status;
@@ -50,13 +50,9 @@ export default function App() {
     return () => clearTimeout(t);
   }, [toast]);
 
-  function openView(next: "home" | "review", anchor?: string) {
+  function openView(next: "home" | "review") {
     setView(next);
-    requestAnimationFrame(() => {
-      const el = anchor && document.getElementById(anchor);
-      if (el) el.scrollIntoView({ behavior: "smooth" });
-      else window.scrollTo({ top: 0, behavior: "smooth" });
-    });
+    requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" }));
   }
 
   async function handleSubmit(e: SyntheticEvent) {
@@ -83,12 +79,8 @@ export default function App() {
   }
 
   function startCta() {
-    if (view === "review") {
-      openView("review");
-      return;
-    }
-    window.scrollTo({ top: 0, behavior: "smooth" });
-    heroInput.current?.focus({ preventScroll: true });
+    openView("review");
+    requestAnimationFrame(() => reviewInput.current?.focus({ preventScroll: true }));
   }
 
   async function copyReport() {
@@ -122,11 +114,11 @@ export default function App() {
 
   return (
     <>
-      <Navbar onHome={() => openView("home")} onSection={(id) => openView("home", id)} onStart={startCta} />
+      <Navbar onHome={() => openView("home")} onStart={startCta} />
 
       {view === "home" ? (
         <main>
-          <Hero {...inputProps} inputRef={heroInput} onSample={openSample} />
+          <Hero onStart={startCta} onSample={openSample} />
           <ProductPreview onOpen={openSample} />
           <Features />
           <HowItWorks />
@@ -137,7 +129,7 @@ export default function App() {
             <button className="link-btn back" onClick={() => openView("home")}>
               <Icon name="arrow" style={{ transform: "rotate(180deg)" }} /> Home
             </button>
-            <RepositoryInput {...inputProps} compact />
+            <RepositoryInput {...inputProps} inputRef={reviewInput} compact />
           </div>
 
           {inProgress && <ReviewProgress key={jobId} url={submittedUrl} stage={review?.stage} queued={status === "queued"} />}

@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent, type RefObject } from "react";
+import { useMemo, type CSSProperties, type FormEvent, type RefObject } from "react";
 import { Icon, Logo, type IconName } from "./Icons";
 import { parseReport } from "../report";
 import { FindingsSection, RepositoryHeader, StatisticsCards } from "./Review";
@@ -13,12 +13,7 @@ const EXAMPLES = [
 
 /* ───────── Navbar ───────── */
 
-export function Navbar({ onHome, onSection, onStart }: { onHome: () => void; onSection: (id: string) => void; onStart: () => void }) {
-  const [open, setOpen] = useState(false);
-  const go = (id: string) => {
-    setOpen(false);
-    onSection(id);
-  };
+export function Navbar({ onHome, onStart }: { onHome: () => void; onStart: () => void }) {
   return (
     <header className="nav">
       <div className="nav-inner container">
@@ -26,24 +21,10 @@ export function Navbar({ onHome, onSection, onStart }: { onHome: () => void; onS
           <Logo />
           <span>CodeSentinel</span>
         </button>
-        <nav className={`nav-links ${open ? "open" : ""}`} aria-label="Main">
-          <button onClick={() => go("features")}>Features</button>
-          <button onClick={() => go("how-it-works")}>How it works</button>
-          <a href={`${REPO_URL}#readme`} target="_blank" rel="noreferrer">Documentation</a>
-          <a href={REPO_URL} target="_blank" rel="noreferrer">GitHub</a>
-          <button className="btn btn-primary nav-mobile-cta" onClick={() => { setOpen(false); onStart(); }}>
-            Review repository
-          </button>
-        </nav>
         <div className="nav-actions">
-          <a className="btn btn-ghost btn-sm" href={REPO_URL} target="_blank" rel="noreferrer" aria-label="Star on GitHub">
-            <Icon name="github" /> <span>Star on GitHub</span>
-          </a>
-          <button className="btn btn-primary btn-sm" onClick={onStart}>Review repository</button>
+          <a className="btn btn-secondary btn-sm" href={REPO_URL} target="_blank" rel="noreferrer">GitHub</a>
+          <button className="btn btn-primary btn-sm" onClick={onStart}>Review repo <Icon name="arrow" /></button>
         </div>
-        <button className="nav-toggle" aria-label="Toggle menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-          <Icon name={open ? "x" : "menu"} size={20} />
-        </button>
       </div>
     </header>
   );
@@ -97,78 +78,59 @@ export function RepositoryInput({
 
 /* ───────── Hero ───────── */
 
-const HERO_CODE = [
-  "def fetch_user(user_id):",
-  "    url = f\"{API}/users/{user_id}\"",
-  "    resp = requests.get(url)",
-  "    data = resp.json()",
-  "    return data[\"profile\"]",
-  "",
-  "def save(path, payload):",
-  "    with open(path, \"w\") as fh:",
-  "        json.dump(payload, fh)",
-];
+// Nested shield outlines (the logo shape) slowly turning, with a soft glow.
+const SHIELD = "M100 18l62 25v44c0 39-26 72-62 87-36-15-62-48-62-87V43l62-25z";
 
 function HeroVisual() {
   return (
     <div className="hero-visual" aria-hidden="true">
-      <div className="hv-window">
-        <div className="hv-bar">
-          <span className="dot" /><span className="dot" /><span className="dot" />
-          <span className="hv-path"><Icon name="file" size={12} /> app/services/client.py</span>
-        </div>
-        <div className="hv-code">
-          <div className="hv-scan" />
-          {HERO_CODE.map((line, i) => (
-            <div key={i} className={`hv-line ${i === 2 ? "hl" : ""}`}>
-              <span className="ln">{i + 12}</span>
-              <code>{line || " "}</code>
-            </div>
+      <svg viewBox="0 0 200 200" className="shields">
+        <defs>
+          <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="3" result="b" />
+            <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+          </filter>
+        </defs>
+        <g filter="url(#glow)" fill="none" stroke="#fff" strokeLinejoin="round">
+          {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+            <path
+              key={i}
+              d={SHIELD}
+              className="shield"
+              strokeWidth={i === 0 ? 3.2 : 2.2 - i * 0.2}
+              opacity={1 - i * 0.12}
+              style={{ "--r": `${i * 9}deg`, "--s": 1 - i * 0.1, animationDelay: `${-i * 1.2}s` } as CSSProperties}
+            />
           ))}
-        </div>
-      </div>
-      <div className="hv-card hv-card-a">
-        <div className="hv-card-top"><span className="sev sev-warning">Warning</span><span className="muted">bugs · verified</span></div>
-        <strong>Network call without timeout</strong>
-        <p><code>requests.get</code> can hang forever if the API stops responding.</p>
-        <div className="hv-fix"><Icon name="sparkle" size={12} /> Pass <code>timeout=10</code></div>
-      </div>
-      <div className="hv-card hv-card-b">
-        <div className="hv-lenses">
-          {["Security", "Bugs", "Quality", "Strengths"].map((l, i) => (
-            <span key={l} style={{ animationDelay: `${i * 0.6}s` }}><Icon name="check" size={12} /> {l}</span>
-          ))}
-        </div>
-      </div>
+        </g>
+      </svg>
     </div>
   );
 }
 
-export function Hero(props: Parameters<typeof RepositoryInput>[0] & { onSample: () => void }) {
-  const { onSample, ...input } = props;
+const BUILT_ON = ["GitHub API", "OpenRouter", "ChromaDB", "ONNX Runtime", "FastAPI"];
+
+export function Hero({ onStart, onSample }: { onStart: () => void; onSample: () => void }) {
   return (
     <section className="hero">
-      <div className="hero-glow" />
       <div className="container hero-grid">
         <div className="hero-copy">
-          <a className="eyebrow" href={REPO_URL} target="_blank" rel="noreferrer">
-            <span className="eyebrow-dot" /> Open source · RAG-powered repository reviews <Icon name="arrow" size={12} />
-          </a>
-          <h1>The new standard for AI&#8209;powered code reviews.</h1>
+          <h1>The AI code review platform for GitHub repositories</h1>
           <p className="lede">
-            Analyze your GitHub repositories, uncover potential bugs, identify security risks, and improve
-            code quality with intelligent AI-powered reviews.
+            CodeSentinel reviews any public repository for bugs, security risks and code quality, and tells you
+            exactly where and how to fix them.
           </p>
-          <RepositoryInput {...input} />
-          <div className="hero-meta">
-            <button className="link-btn" onClick={onSample}>
-              <Icon name="report" /> View sample report
-            </button>
-            <span><Icon name="check" /> No installation required</span>
-            <span><Icon name="check" /> Public repositories</span>
+          <div className="hero-ctas">
+            <button className="btn btn-primary btn-lg" onClick={onStart}>Review your repository <Icon name="arrow" /></button>
+            <button className="btn btn-secondary btn-lg" onClick={onSample}>View sample report</button>
           </div>
+          <p className="hero-note">Free and open source. No sign-up or installation required.</p>
         </div>
         <HeroVisual />
+      </div>
+      <div className="container built-on">
+        <span>Built on proven<br />open infrastructure</span>
+        <ul>{BUILT_ON.map((b) => <li key={b}>{b}</li>)}</ul>
       </div>
     </section>
   );
@@ -180,25 +142,31 @@ export function ProductPreview({ onOpen }: { onOpen: () => void }) {
   const sample = useMemo(() => parseReport(sampleReport), []);
   if (!sample) return null;
   return (
-    <section className="section preview-section">
+    <section className="preview-section">
       <div className="container">
-        <div className="section-head center">
-          <p className="kicker">Product</p>
-          <h2>A review you can actually act on.</h2>
-          <p>Below is a real report: CodeSentinel reviewing its own repository.</p>
-        </div>
-        <div className="browser">
-          <div className="browser-bar">
-            <span className="dot" /><span className="dot" /><span className="dot" />
-            <span className="browser-url">codesentinel / review / {sample.repo}</span>
-          </div>
-          <div className="browser-body">
-            <RepositoryHeader report={sample} label="Sample" />
-            <StatisticsCards counts={sample.counts} />
-            <FindingsSection findings={sample.findings} limit={3} />
-            <div className="browser-fade">
-              <button className="btn btn-secondary" onClick={onOpen}>Open full sample report <Icon name="arrow" /></button>
+        <div className="showcase">
+          <div className="browser">
+            <div className="browser-bar">
+              <span className="dot" /><span className="dot" /><span className="dot" />
+              <span className="browser-url">review / {sample.repo}</span>
             </div>
+            <div className="browser-body">
+              <RepositoryHeader report={sample} label="Sample" />
+              <StatisticsCards counts={sample.counts} />
+              <FindingsSection findings={sample.findings} limit={3} />
+              <div className="browser-fade" />
+            </div>
+          </div>
+          <div className="showcase-copy">
+            <article className="callout active">
+              <h3>The AI reviewer that shows its work</h3>
+              <p>Every finding cites a file and line range, explains the problem and suggests a fix. Serious findings are re-checked against the full file before you see them.</p>
+            </article>
+            <article className="callout">
+              <h3>Honest about what it checked</h3>
+              <p>Failed checks and skipped files are flagged, never hidden behind a clean-looking report.</p>
+            </article>
+            <button className="link-btn" onClick={onOpen}>Open the full sample report <Icon name="arrow" /></button>
           </div>
         </div>
       </div>
