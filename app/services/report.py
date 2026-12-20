@@ -50,7 +50,9 @@ def build_markdown(stats: dict, review: dict) -> str:
         for f in minor:
             out += [_issue_block(f), ""]
 
-    if not issues:
+    if not issues and review["errors"]:
+        out += ["No issues were found in the checks that completed, but some checks failed (see below).", ""]
+    elif not issues:
         out += ["No issues were found in the reviewed code.", ""]
 
     out += ["---", "## About this review", ""]
