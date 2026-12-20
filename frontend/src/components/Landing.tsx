@@ -247,9 +247,14 @@ export function Footer() {
   return (
     <footer className="footer">
       <div className="container footer-inner">
-        <div className="brand static"><Logo size={18} /> <span>CodeSentinel</span></div>
-        <p className="muted">AI findings are a starting point for human review, not a guarantee.</p>
-        <a href={REPO_URL} target="_blank" rel="noreferrer" className="muted footer-link"><Icon name="github" /> Source</a>
+        <p>
+          © 2026 CodeSentinel. Built by{" "}
+          <a href="https://saurabhcodes.vercel.app" target="_blank" rel="noreferrer" className="footer-name">Saurabh Rajpoot</a>.
+        </p>
+        <div className="footer-links">
+          <a href="https://saurabh1616.github.io" target="_blank" rel="noreferrer"><Icon name="globe" size={14} /> Portfolio</a>
+          <a href="https://github.com/Saurabh1616" target="_blank" rel="noreferrer">GitHub</a>
+        </div>
       </div>
     </footer>
   );
