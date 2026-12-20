@@ -249,11 +249,11 @@ export function Footer() {
       <div className="container footer-inner">
         <p>
           © 2026 CodeSentinel. Built by{" "}
-          <a href="https://saurabhcodes.vercel.app" target="_blank" rel="noreferrer" className="footer-name">Saurabh Rajpoot</a>.
+          <a href="https://abhayrajpoot47.vercel.app" target="_blank" rel="noreferrer" className="footer-name">Abhay Rajpoot</a>.
         </p>
         <div className="footer-links">
-          <a href="https://saurabh1616.github.io" target="_blank" rel="noreferrer"><Icon name="globe" size={14} /> Portfolio</a>
-          <a href="https://github.com/Saurabh1616" target="_blank" rel="noreferrer">GitHub</a>
+          <a href="https://abhayrajpoot47.vercel.app" target="_blank" rel="noreferrer"><Icon name="globe" size={14} /> Portfolio</a>
+          <a href="https://github.com/thegamma47" target="_blank" rel="noreferrer">GitHub</a>
         </div>
       </div>
     </footer>
