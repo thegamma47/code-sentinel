@@ -4,7 +4,7 @@ from openai import OpenAIError
 from pydantic import BaseModel, ValidationError, field_validator
 
 from app.services.embedder import embed_texts
-from reviewer import MODEL, client
+from reviewer import client, model_args
 
 import logging
 
@@ -139,7 +139,7 @@ def _ask_json(system, user):
         text = ""
         try:
             resp = client.chat.completions.create(
-                model=MODEL,
+                **model_args(attempt),
                 messages=[
                     {"role": "system", "content": system},
                     {"role": "user", "content": user},
@@ -148,6 +148,7 @@ def _ask_json(system, user):
                 timeout=90,
             )
             text = resp.choices[0].message.content or ""
+            log.info("Answered by %s", resp.model)
             data = json.loads(text[text.find("{"): text.rfind("}") + 1])
             if isinstance(data, dict):
                 return data

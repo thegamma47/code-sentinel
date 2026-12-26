@@ -13,7 +13,19 @@ client = OpenAI(
     base_url="https://openrouter.ai/api/v1",
     api_key=os.getenv("OPENROUTER_API_KEY"),
 )
-MODEL = "nvidia/nemotron-3-ultra-550b-a55b:free"
+# Free models go down without warning, so every request lists backups. OpenRouter tries them
+# in order. Keep this to three ":free" models: a paid one here would be billed when it is used.
+DEFAULT_MODELS = "z-ai/glm-5.3:free,prime-intellect/intellect-4:free,google/gemma-4-31b-it:free"
+MODELS = [m.strip() for m in (os.getenv("OPENROUTER_MODELS") or DEFAULT_MODELS).split(",") if m.strip()]
+
+
+def model_args(attempt: int = 0) -> dict:
+    """The model settings for one request. Each retry starts from the next model in the list."""
+    start = attempt % len(MODELS)
+    order = MODELS[start:] + MODELS[:start]
+    return {"model": order[0], "extra_body": {"models": order}}
+
+
 MAX_DIFF_CHARS = 60_000
 
 SYSTEM_PROMPT = """You are a senior code reviewer.
@@ -44,10 +56,10 @@ def review_diff(diff: str) -> dict:
         diff = diff[:MAX_DIFF_CHARS] + "\n...[diff truncated]"
 
     problem = "unknown error"
-    for _attempt in range(2):
+    for attempt in range(2):
         try:
             response = client.chat.completions.create(
-                model=MODEL,
+                **model_args(attempt),
                 max_tokens=2000,
                 timeout=90,
                 messages=[
