@@ -2,7 +2,7 @@ import json
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from openai import OpenAIError
+from openai import APITimeoutError, OpenAIError
 from pydantic import BaseModel, ValidationError, field_validator
 
 from app.services.embedder import embed_texts
@@ -16,6 +16,8 @@ MAX_CHUNKS_PER_LENS = 10
 MAX_FINDINGS_PER_LENS = 5
 MAX_VERIFICATIONS = 12
 MAX_FILE_CHARS = 20_000
+ATTEMPTS = 3
+RETRY_WAIT = 6  # seconds; free models limit how often they can be called
 SEVERITIES = {"critical", "warning", "info"}
 SEVERITY_ORDER = {"critical": 0, "warning": 1, "info": 2}
 
@@ -136,13 +138,31 @@ def _numbered(chunk):
 def _build_context(chunks):
     return "\n\n".join(f"[{c.file_path}]\n{_numbered(c)}" for c in chunks)
 
-def _ask_json(system, user):
-    for attempt in range(2):
+class ModelError(Exception):
+    """The model gave no usable answer. The message is safe to show in the report."""
+
+
+def _describe(error):
+    status = getattr(error, "status_code", None)
+    if status == 429:
+        return "the AI service was busy"
+    if isinstance(error, APITimeoutError):
+        return "the AI service took too long"
+    if isinstance(error, OpenAIError):
+        return f"the AI service returned an error ({status or 'no response'})"
+    return "the model did not return valid output"
+
+
+def _ask_json(system, user, first_model=0):
+    problem = "the model did not return valid output"
+    for attempt in range(ATTEMPTS):
+        if attempt:
+            time.sleep(RETRY_WAIT * attempt)
         text = ""
         started = time.monotonic()
         try:
             resp = client.chat.completions.create(
-                **model_args(attempt),
+                **model_args(first_model + attempt),
                 messages=[
                     {"role": "system", "content": system},
                     {"role": "user", "content": user},
@@ -161,7 +181,8 @@ def _ask_json(system, user):
                 "LLM call failed (attempt %d): %s | reply starts: %r",
                 attempt + 1, e, text[:200],
             )
-    return None
+            problem = _describe(e)
+    raise ModelError(problem)
 
 
 def _validate(raw_findings, lens, allowed_files):
@@ -190,8 +211,12 @@ def _review_chunks(name, chunks):
         return [], None
 
     user_prompt = f"{lens['task']}\n\n<context>\n{_build_context(chunks)}\n</context>"
-    data = _ask_json(SYSTEM_PROMPT, user_prompt)
-    raw = data.get("findings") if data else None
+    try:
+        # Start each lens on a different model so they don't all hit one model's rate limit.
+        data = _ask_json(SYSTEM_PROMPT, user_prompt, first_model=list(LENSES).index(name))
+    except ModelError as e:
+        return [], f"{name}: {e}"
+    raw = data.get("findings")
     if not isinstance(raw, list):
         return [], f"{name}: the model did not return valid output"
 
@@ -236,8 +261,11 @@ def _verify(finding, index):
         f"Claim: {finding.explanation}\n\n"
         f'<file path="{finding.file}">\n{numbered[:MAX_FILE_CHARS]}\n</file>'
     )
-    data = _ask_json(VERIFY_PROMPT, user_prompt)
-    if not data or data.get("verdict") not in ("confirmed", "rejected"):
+    try:
+        data = _ask_json(VERIFY_PROMPT, user_prompt)
+    except ModelError:
+        return finding  # could not verify: keep it, marked unverified
+    if data.get("verdict") not in ("confirmed", "rejected"):
         return finding  # could not verify: keep it, marked unverified
     if data["verdict"] == "rejected":
         return None
@@ -251,7 +279,7 @@ def _verify(finding, index):
 def _verify_all(findings, index):
     to_verify = [f for f in findings if f.lens != "strengths" and f.severity != "info"]
     to_verify = to_verify[:MAX_VERIFICATIONS]
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    with ThreadPoolExecutor(max_workers=2) as pool:
         checked = dict(zip(map(id, to_verify), pool.map(lambda f: _verify(f, index), to_verify)))
     results = [checked.get(id(f), f) for f in findings]
     return [f for f in results if f is not None]
