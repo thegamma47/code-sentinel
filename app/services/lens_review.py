@@ -1,4 +1,6 @@
 import json
+import time
+from concurrent.futures import ThreadPoolExecutor
 
 from openai import OpenAIError
 from pydantic import BaseModel, ValidationError, field_validator
@@ -137,6 +139,7 @@ def _build_context(chunks):
 def _ask_json(system, user):
     for attempt in range(2):
         text = ""
+        started = time.monotonic()
         try:
             resp = client.chat.completions.create(
                 **model_args(attempt),
@@ -148,7 +151,7 @@ def _ask_json(system, user):
                 timeout=90,
             )
             text = resp.choices[0].message.content or ""
-            log.info("Answered by %s", resp.model)
+            log.info("Answered by %s in %.0fs", resp.model, time.monotonic() - started)
             data = json.loads(text[text.find("{"): text.rfind("}") + 1])
             if isinstance(data, dict):
                 return data
@@ -178,8 +181,11 @@ def _validate(raw_findings, lens, allowed_files):
 
 
 def run_lens(index, name):
+    return _review_chunks(name, _collect_chunks(index, LENSES[name]["queries"]))
+
+
+def _review_chunks(name, chunks):
     lens = LENSES[name]
-    chunks = _collect_chunks(index, lens["queries"])
     if not chunks:
         return [], None
 
@@ -243,22 +249,21 @@ def _verify(finding, index):
 
 
 def _verify_all(findings, index):
-    result, budget = [], MAX_VERIFICATIONS
-    for f in findings:
-        if f.lens == "strengths" or f.severity == "info" or budget == 0:
-            result.append(f)
-            continue
-        budget -= 1
-        checked = _verify(f, index)
-        if checked is not None:
-            result.append(checked)
-    return result
+    to_verify = [f for f in findings if f.lens != "strengths" and f.severity != "info"]
+    to_verify = to_verify[:MAX_VERIFICATIONS]
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        checked = dict(zip(map(id, to_verify), pool.map(lambda f: _verify(f, index), to_verify)))
+    results = [checked.get(id(f), f) for f in findings]
+    return [f for f in results if f is not None]
 
 
 def review_repo(index):
     findings, errors = [], []
-    for name in LENSES:
-        lens_findings, error = run_lens(index, name)
+    # Search one lens at a time (it uses the CPU), then wait for the model on all of them at once.
+    chunks = [_collect_chunks(index, lens["queries"]) for lens in LENSES.values()]
+    with ThreadPoolExecutor(max_workers=len(LENSES)) as pool:
+        results = list(pool.map(_review_chunks, LENSES, chunks))
+    for lens_findings, error in results:
         findings += lens_findings
         if error:
             errors.append(error)

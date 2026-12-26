@@ -12,6 +12,7 @@ log = logging.getLogger(__name__)
 client = OpenAI(
     base_url="https://openrouter.ai/api/v1",
     api_key=os.getenv("OPENROUTER_API_KEY"),
+    max_retries=0,  # callers retry themselves, starting from a different model
 )
 # Free models go down without warning, so every request lists backups. OpenRouter tries them
 # in order. Keep this to three ":free" models: a paid one here would be billed when it is used.
@@ -23,7 +24,7 @@ def model_args(attempt: int = 0) -> dict:
     """The model settings for one request. Each retry starts from the next model in the list."""
     start = attempt % len(MODELS)
     order = MODELS[start:] + MODELS[:start]
-    return {"model": order[0], "extra_body": {"models": order}}
+    return {"model": order[0], "extra_body": {"models": order, "reasoning": {"effort": "low"}}}
 
 
 MAX_DIFF_CHARS = 60_000
