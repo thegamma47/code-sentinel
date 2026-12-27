@@ -1,7 +1,7 @@
 # CodeSentinel
 
 **Live demo:** https://code-sentinel-steel.vercel.app
-> Runs on free hosting: the first request can take about a minute to wake up, and a review can take several minutes. Daily review count is limited to protect the API budget.
+> Runs on free hosting: the first request can take about a minute to wake up, and a small repository takes a few minutes to review. For an instant look, open the sample report on the home page. Daily review count is limited to protect the API budget.
 
 An AI code review agent that reads a GitHub repository or pull request and reports bugs, security issues, and improvements like a senior developer would. It uses **RAG (Retrieval-Augmented Generation)** so it can review codebases far larger than an LLM's context window.
 
@@ -10,6 +10,10 @@ An AI code review agent that reads a GitHub repository or pull request and repor
 CodeSentinel reviewed its own repository: [before fixes](docs/sample-report-before.md) · [after fixes](docs/sample-report.md)
 
 ![CodeSentinel screenshot](docs/screenshot.png)
+
+A live review of a small public repository, with all four checks completed:
+
+![Live review of is-plain-obj](docs/live-review.png)
 
 ## How it works
 
@@ -36,7 +40,7 @@ flowchart LR
     JOB --> EMB["Chunk + embed (ONNX MiniLM)"]
     EMB --> VDB[("ChromaDB")]
     VDB --> LENS["4 review lenses: retrieve top chunks"]
-    LENS --> LLM["LLM via OpenRouter"]
+    LENS -->|"in parallel"| LLM["Free LLMs via OpenRouter, with fallbacks"]
     LLM --> VER["Verification pass"]
     VER --> REP["Markdown report + cache"]
 ```
@@ -58,7 +62,8 @@ flowchart LR
 - [x] Chroma vector database (persistent, fast search)
 - [ ] Hybrid search (vector + keyword) and reranking
 - [x] Repo loader with file filters and size limits
-- [x] Four review lenses (security, bugs, quality, strengths) plus a second-pass verification of findings
+- [x] Four review lenses (security, bugs, quality, strengths), run in parallel, plus a second-pass verification of findings
+- [x] Automatic fallback between three AI models
 - [ ] Retrieval evaluation (recall@k)
 
 
@@ -70,6 +75,35 @@ flowchart LR
 - [ ] Automated tests
 
 
+## Run it locally
+
+Requirements: Python 3.13, Node 20+ and an [OpenRouter](https://openrouter.ai) API key.
+
+```bash
+# backend: put your settings in a .env file first (see below)
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
+```
+
+```bash
+# frontend, in a second terminal
+cd frontend
+npm install
+npm run dev
+```
+
+Then open http://localhost:5173.
+
+| Setting | Needed | What it does |
+|---|---|---|
+| `OPENROUTER_API_KEY` | Yes | Key for the AI models |
+| `OPENROUTER_MODELS` | No | Comma-separated models in order of preference, up to three. Models without `:free` in the name cost money |
+| `GITHUB_TOKEN` | Yes | Reads repositories, and posts comments in PR review mode |
+| `FRONTEND_ORIGINS` | In production | Websites allowed to call the API |
+| `REVIEWS_PER_HOUR` | No | Reviews per visitor per hour (default 3) |
+| `DAILY_REVIEW_BUDGET` | No | Reviews per day for everyone (default 30) |
+| `VITE_API_URL` | In production | Set on the frontend: address of the API |
+
 ## Design goals
 
 - **Reliable:** timeouts, retries with backoff, validated LLM output, graceful fallbacks
@@ -78,6 +112,9 @@ flowchart LR
 ## Design decisions
 
 - **Async jobs:** `POST /reviews` returns `202` with a job id and the browser polls, so a slow LLM run never blocks an HTTP request. The UI shows the live stage (fetch, index, review, write).
+- **Model fallbacks:** free models go down without warning, so each request lists three. OpenRouter moves to the next one if a model is down, and the app itself makes up to three attempts, each starting from a different model.
+- **Parallel lenses:** the four lenses wait for the model at the same time instead of one after another, and each starts on a different model to stay under free rate limits.
+- **Honest failures:** if a check can't run, the report is marked incomplete and says why (for example, the AI service was busy). Incomplete reports are never cached.
 - **Bounded concurrency:** at most 2 reviews run at once, so the app fits in 512 MB of RAM.
 - **Cost protection:** per-IP rate limit (`429` + `Retry-After`) and a global daily review budget (`503` when used up).
 - **Cache by commit:** reports are keyed by the repo's commit SHA, so an unchanged repo never costs another LLM call.
